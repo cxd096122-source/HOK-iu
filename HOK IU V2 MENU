@@ -1,0 +1,242 @@
+-- =========================================================
+-- HOK-IU / SYNAPSE | CONFIG+SETTINGS CUADRADOS + LOGO DENTRO
+-- =========================================================
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local Camera = workspace.CurrentCamera
+
+local old = playerGui:FindFirstChild("ScriptEditorUI")
+if old then old:Destroy() end
+
+local C = {
+    window = Color3.fromRGB(32, 32, 34),
+    top = Color3.fromRGB(50, 50, 54),
+    tab = Color3.fromRGB(60, 60, 65),
+    editor = Color3.fromRGB(22, 22, 24),
+    outline = Color3.fromRGB(150, 150, 155),
+    text = Color3.fromRGB(245, 245, 245),
+    muted = Color3.fromRGB(170, 170, 175),
+    accent = Color3.fromRGB(255, 255, 255),
+    fadeDark = Color3.fromRGB(28, 28, 30),
+    fadeLight = Color3.fromRGB(70, 70, 75),
+}
+
+local LOGO_ID = "rbxassetid://103270930738656" -- tu logo VON
+
+local function make(cls, props, parent)
+    local o = Instance.new(cls)
+    for k, v in pairs(props) do o[k] = v end
+    o.Parent = parent
+    return o
+end
+local function sq(o) return make("UICorner", {CornerRadius = UDim.new(0, 0)}, o) end
+local function outl(o) return make("UIStroke", {Color = C.outline, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, o) end
+
+local gui = make("ScreenGui", {
+    Name = "ScriptEditorUI", ResetOnSpawn = false, IgnoreGuiInset = true,
+    DisplayOrder = 20, ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, playerGui)
+
+local WINDOW_W, WINDOW_H, TOP_H = 540, 300, 22
+local VON_SIZE, VON_MARGIN = 80, 12
+
+-- ================= VENTANA =================
+local window = make("Frame", {
+    Name = "MainWindow", AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.new(0.5, 0, 0.5, 0),
+    Size = UDim2.fromOffset(WINDOW_W, WINDOW_H),
+    BackgroundColor3 = C.window, BackgroundTransparency = 0.15,
+    BorderSizePixel = 0, ClipsDescendants = true, Visible = false,
+}, gui)
+sq(window); outl(window)
+
+local winScale = Instance.new("UIScale", window)
+local function updateWinScale()
+    local vp = Camera and Camera.ViewportSize or Vector2.new(1280, 720)
+    winScale.Scale = math.clamp(math.min(vp.X / 650, vp.Y / 380), 0.55, 1)
+end
+updateWinScale()
+if Camera then Camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateWinScale) end
+
+-- ================= BOTÓN VON FLOTANTE (ABRIR/CERRAR) =================
+local vonVideo = make("ImageLabel", {
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.new(0, VON_MARGIN + VON_SIZE / 2, 1, -VON_MARGIN - VON_SIZE / 2),
+    Size = UDim2.fromOffset(VON_SIZE, VON_SIZE),
+    BackgroundTransparency = 1, BorderSizePixel = 0,
+    Image = LOGO_ID, ScaleType = Enum.ScaleType.Fit, ZIndex = 49,
+}, gui)
+sq(vonVideo)
+
+task.spawn(function()
+    local last, phase = os.clock(), 0
+    while vonVideo.Parent do
+        local now = os.clock()
+        phase += (now - last) * 0.5 * math.pi * 2
+        last = now
+        local w = math.abs(math.cos(phase))
+        vonVideo.ScaleType = Enum.ScaleType.Stretch
+        vonVideo.Size = UDim2.fromOffset(math.max(4, VON_SIZE * w), VON_SIZE)
+        task.wait()
+    end
+end)
+
+local von = make("ImageButton", {
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.new(0, VON_MARGIN + VON_SIZE / 2, 1, -VON_MARGIN - VON_SIZE / 2),
+    Size = UDim2.fromOffset(VON_SIZE, VON_SIZE),
+    BackgroundTransparency = 1, BorderSizePixel = 0,
+    AutoButtonColor = false, Image = "", ImageTransparency = 1, ZIndex = 50, Active = true,
+}, gui)
+
+local vDrag, vDragged, vStart, vPos
+von.InputBegan:Connect(function(i)
+    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+        vDrag = true; vDragged = false; vStart = i.Position; vPos = von.Position
+        i.Changed:Connect(function()
+            if i.UserInputState == Enum.UserInputState.End then vDrag = false end
+        end)
+    end
+end)
+UserInputService.InputChanged:Connect(function(i)
+    if vDrag and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+        local d = i.Position - vStart
+        if d.Magnitude > 6 then vDragged = true end
+        if vDragged then
+            local np = UDim2.new(vPos.X.Scale, vPos.X.Offset + d.X, vPos.Y.Scale, vPos.Y.Offset + d.Y)
+            von.Position = np; vonVideo.Position = np
+        end
+    end
+end)
+von.Activated:Connect(function()
+    if vDragged then vDragged = false; return end
+    window.Visible = not window.Visible
+end)
+
+-- ================= TOPBAR =================
+local topbar = make("Frame", {
+    Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, TOP_H),
+    BackgroundColor3 = C.top, BorderSizePixel = 0, Active = true, ZIndex = 3,
+}, window)
+local grad = make("UIGradient", {Rotation = 90}, topbar)
+grad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, C.fadeDark),
+    ColorSequenceKeypoint.new(0.5, C.fadeLight),
+    ColorSequenceKeypoint.new(1, C.fadeDark),
+})
+make("ImageLabel", {
+    Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 1, 0),
+    BackgroundTransparency = 1, BorderSizePixel = 0,
+    Image = "rbxassetid://131276017327535", ImageTransparency = 0.5,
+    ScaleType = Enum.ScaleType.Stretch, ZIndex = 4,
+}, topbar)
+
+-- ================= PANEL IZQUIERDO =================
+local side = make("Frame", {
+    Position = UDim2.fromOffset(0, TOP_H), Size = UDim2.new(0, 108, 1, -TOP_H),
+    BackgroundColor3 = C.editor, BackgroundTransparency = 0.1, BorderSizePixel = 0, ZIndex = 4,
+}, window)
+sq(side); outl(side)
+
+-- LOGO DENTRO DEL MENÚ (arriba a la izquierda del panel)
+local innerLogo = make("ImageLabel", {
+    Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(56, 56),
+    BackgroundTransparency = 1, BorderSizePixel = 0,
+    Image = LOGO_ID, ScaleType = Enum.ScaleType.Fit, ZIndex = 6,
+}, side)
+
+local function tabBtn(text, y)
+    local b = make("TextButton", {
+        Position = UDim2.fromOffset(6, y), Size = UDim2.new(1, -12, 0, 24),
+        BackgroundColor3 = C.tab, BackgroundTransparency = 0.4, BorderSizePixel = 0,
+        Text = "  " .. text, Font = Enum.Font.Ubuntu, TextSize = 11, TextColor3 = C.text,
+        TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false, Active = true, ZIndex = 6,
+    }, side)
+    sq(b); outl(b)
+    return b
+end
+
+local configTab = tabBtn("config", 72)
+local settingsTab = tabBtn("settings", 100)
+
+-- ================= CONTENIDO DERECHO =================
+local content = make("Frame", {
+    Position = UDim2.fromOffset(108, TOP_H), Size = UDim2.new(1, -108, 1, -TOP_H),
+    BackgroundTransparency = 1, ZIndex = 4,
+}, window)
+
+local configPage = make("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Visible = false}, content)
+make("TextLabel", {Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 18), BackgroundTransparency = 1, Text = "config", Font = Enum.Font.Ubuntu, TextSize = 13, TextColor3 = C.accent, TextXAlignment = Enum.TextXAlignment.Left}, configPage)
+
+local settingsPage = make("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Visible = true}, content)
+
+-- Columna Menu
+local menuCol = make("Frame", {Position = UDim2.fromOffset(8, 8), Size = UDim2.new(0.48, -8, 1, -16), BackgroundColor3 = C.editor, BackgroundTransparency = 0.2, BorderSizePixel = 0}, settingsPage)
+sq(menuCol); outl(menuCol)
+make("TextLabel", {Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 16), BackgroundTransparency = 1, Text = "Menu", Font = Enum.Font.Ubuntu, TextSize = 11, TextColor3 = C.accent, TextXAlignment = Enum.TextXAlignment.Left}, menuCol)
+
+local menuScroll = make("ScrollingFrame", {Position = UDim2.fromOffset(6, 24), Size = UDim2.new(1, -12, 1, -30), BackgroundTransparency = 1, ScrollBarThickness = 3, AutomaticCanvasSize = Enum.AutomaticSize.Y}, menuCol)
+make("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3)}, menuScroll)
+
+local function row(parent, text, order)
+    local b = make("TextButton", {
+        Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = C.tab, BackgroundTransparency = 0.5,
+        BorderSizePixel = 0, Text = "  " .. text, Font = Enum.Font.Ubuntu, TextSize = 10,
+        TextColor3 = C.text, TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false,
+        LayoutOrder = order, Active = true,
+    }, parent)
+    sq(b); outl(b)
+    return b
+end
+
+row(menuScroll, "Menu key", 1)
+row(menuScroll, "Menu accent", 2)
+row(menuScroll, "Watermark", 3)
+row(menuScroll, "Disconnect, FPS", 4)
+row(menuScroll, "Notifications", 5)
+row(menuScroll, "Display names", 6)
+row(menuScroll, "Radar", 7)
+row(menuScroll, "Drag", 8)
+row(menuScroll, "Keybinds", 9)
+row(menuScroll, "Position", 10)
+row(menuScroll, "Aim ID", 11)
+row(menuScroll, "Anti-cheat / Anti-rage", 12)
+
+-- Columna Config
+local cfgCol = make("Frame", {Position = UDim2.new(0.48, 2, 0, 8), Size = UDim2.new(0.52, -10, 1, -16), BackgroundColor3 = C.editor, BackgroundTransparency = 0.2, BorderSizePixel = 0}, settingsPage)
+sq(cfgCol); outl(cfgCol)
+make("TextLabel", {Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -16, 0, 16), BackgroundTransparency = 1, Text = "Config", Font = Enum.Font.Ubuntu, TextSize = 11, TextColor3 = C.accent, TextXAlignment = Enum.TextXAlignment.Left}, cfgCol)
+
+local cfgScroll = make("ScrollingFrame", {Position = UDim2.fromOffset(6, 24), Size = UDim2.new(1, -12, 1, -30), BackgroundTransparency = 1, ScrollBarThickness = 3, AutomaticCanvasSize = Enum.AutomaticSize.Y}, cfgCol)
+make("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3)}, cfgScroll)
+
+local nameRow = make("Frame", {Size = UDim2.new(1, 0, 0, 22), BackgroundColor3 = C.tab, BackgroundTransparency = 0.5, BorderSizePixel = 0, LayoutOrder = 1}, cfgScroll)
+sq(nameRow); outl(nameRow)
+make("TextLabel", {Position = UDim2.fromOffset(6, 0), Size = UDim2.fromOffset(38, 22), BackgroundTransparency = 1, Text = "Name", Font = Enum.Font.Ubuntu, TextSize = 10, TextColor3 = C.text, TextXAlignment = Enum.TextXAlignment.Left}, nameRow)
+local nameBox = make("TextBox", {Position = UDim2.fromOffset(44, 2), Size = UDim2.new(1, -50, 0, 18), BackgroundColor3 = C.window, BorderSizePixel = 0, Text = "hokiu_config", Font = Enum.Font.Ubuntu, TextSize = 10, TextColor3 = C.text, ClearTextOnFocus = false}, nameRow)
+sq(nameBox)
+
+row(cfgScroll, "Create config", 2)
+row(cfgScroll, "Save config", 3)
+row(cfgScroll, "Load config", 4)
+row(cfgScroll, "Delete config", 5)
+row(cfgScroll, "Set as activated", 6)
+row(cfgScroll, "Set as default", 7)
+row(cfgScroll, "New activated", 8)
+
+-- Cambiar apartado
+local function switchTab(name)
+    configPage.Visible = (name == "config")
+    settingsPage.Visible = (name == "settings")
+    configTab.BackgroundColor3 = (name == "config") and C.tab or C.editor
+    settingsTab.BackgroundColor3 = (name == "settings") and C.tab or C.editor
+end
+configTab.Activated:Connect(function() switchTab("config") end)
+settingsTab.Activated:Connect(function() switchTab("settings") end)
+
+switchTab("settings")
+print("Listo: botón VON afuera + logo VON dentro del menú + config/settings cuadrados.")
